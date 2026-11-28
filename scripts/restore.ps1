@@ -1,13 +1,13 @@
-﻿# ==============================================================================
+# ==============================================================================
 # ARBINIK_MONEY — Production PostgreSQL Disaster Recovery Restoration Script (PowerShell)
 # ==============================================================================
 
 param(
     [Parameter(Mandatory=$true)]
     [string]$BackupFile,
-    [string]$DbName = "${env:POSTGRES_DB:-arbinik_money}",
-    [string]$DbUser = "${env:POSTGRES_USER:-arbinik_admin}",
-    [string]$DbPassword = $env:POSTGRES_PASSWORD
+    [string]$DbName = "arbinik_money",
+    [string]$DbUser = "arbinik_admin",
+    [string]$DbPassword = "ArbinikSecure2026!"
 )
 
 if (!(Test-Path $BackupFile)) {

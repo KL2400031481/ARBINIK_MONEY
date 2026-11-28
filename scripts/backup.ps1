@@ -1,12 +1,12 @@
-﻿# ==============================================================================
+# ==============================================================================
 # ARBINIK_MONEY — Production PostgreSQL Automated Backup Script (PowerShell)
 # ==============================================================================
 
 param(
     [string]$BackupDir = "./backups",
-    [string]$DbName = "${env:POSTGRES_DB:-arbinik_money}",
-    [string]$DbUser = "${env:POSTGRES_USER:-arbinik_admin}",
-    [string]$DbPassword = $env:POSTGRES_PASSWORD
+    [string]$DbName = "arbinik_money",
+    [string]$DbUser = "arbinik_admin",
+    [string]$DbPassword = "ArbinikSecure2026!"
 )
 
 $Timestamp = Get-Date -Format "yyyyMMdd_HHmmss"

@@ -1,11 +1,11 @@
-﻿# ==============================================================================
+# ==============================================================================
 # ARBINIK_MONEY — Automated Ledger Reconciliation Trigger Script (PowerShell)
 # ==============================================================================
 
 param(
     [string]$ApiUrl = "http://localhost:8080/api/v1",
-    [string]$AdminEmail = "${env:ADMIN_EMAIL:-admin@arbinik.com}",
-    [string]$AdminPassword = $env:ADMIN_PASSWORD
+    [string]$AdminEmail = "admin@arbinik.com",
+    [string]$AdminPassword = "SecurePassword123!"
 )
 
 Write-Host "[ARBINIK_RECON] Authenticating compliance administrator..." -ForegroundColor Cyan

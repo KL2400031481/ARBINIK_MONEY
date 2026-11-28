@@ -8,7 +8,7 @@ set -euo pipefail
 
 API_URL="${API_URL:-http://localhost:8080/api/v1}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-admin@arbinik.com}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-SecurePassword123!}"
 
 echo "[ARBINIK_RECON] Authenticating compliance administrator..."
 

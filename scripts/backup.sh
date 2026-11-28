@@ -20,7 +20,7 @@ mkdir -p "${BACKUP_DIR}"
 echo "[ARBINIK_BACKUP] Initiating database backup for ${DB_NAME} at ${TIMESTAMP}..."
 
 # Export password if set in environment
-export PGPASSWORD="${POSTGRES_PASSWORD:-}"
+export PGPASSWORD="${POSTGRES_PASSWORD:-ArbinikSecure2026!}"
 
 # Execute pg_dump directly or via docker exec if in container
 if command -v docker &> /dev/null && docker ps | grep -q arbinik-postgres; then

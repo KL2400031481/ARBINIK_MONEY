@@ -16,7 +16,7 @@ DB_HOST="${DB_HOST:-localhost}"
 DB_PORT="${DB_PORT:-5432}"
 DB_NAME="${POSTGRES_DB:-arbinik_money}"
 DB_USER="${POSTGRES_USER:-arbinik_admin}"
-export PGPASSWORD="${POSTGRES_PASSWORD:-}"
+export PGPASSWORD="${POSTGRES_PASSWORD:-ArbinikSecure2026!}"
 
 if [ ! -f "${BACKUP_FILE}" ]; then
   echo "Error: Backup file not found: ${BACKUP_FILE}"
