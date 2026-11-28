@@ -1,0 +1,207 @@
+-- ==============================================================================
+-- ARBINIK_MONEY: Database Migration (V6)
+-- Global Pay: Universal Four-Currency Direct Transfer System
+-- Beneficiaries, Four-Currency Cross Rates & 20 Test Recipient Wallets
+-- ==============================================================================
+
+-- 1. Beneficiaries Directory
+CREATE TABLE IF NOT EXISTS beneficiaries (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL,
+    nickname VARCHAR(100) NOT NULL,
+    wallet_number VARCHAR(32) NOT NULL,
+    recipient_name VARCHAR(150) NOT NULL,
+    currency VARCHAR(3) NOT NULL,
+    country VARCHAR(3) NOT NULL,
+    is_favorite BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_beneficiary_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT uq_user_wallet_beneficiary UNIQUE (user_id, wallet_number)
+);
+
+CREATE INDEX IF NOT EXISTS idx_beneficiaries_user ON beneficiaries(user_id);
+CREATE INDEX IF NOT EXISTS idx_beneficiaries_wallet ON beneficiaries(wallet_number);
+
+-- 2. Ensure Missing Cross-Currency Exchange Rates (GBP <-> EUR)
+INSERT INTO exchange_rates (base_currency, target_currency, rate, valid_from, valid_to, source)
+VALUES 
+('GBP', 'EUR', 1.171975, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '365' DAY, 'CENTRAL_BANK_FEED'),
+('EUR', 'GBP', 0.853261, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '365' DAY, 'CENTRAL_BANK_FEED')
+ON CONFLICT DO NOTHING;
+
+-- 3. Ensure Treasury Clearing Accounts for all 4 Currencies
+INSERT INTO ledger_accounts (id, account_number, name, type, currency, status) VALUES
+('00000000-0000-0000-0000-000000000010', 'SYS-ASSET-TREASURY-GBP', 'Central Treasury Liquidity Pool (GBP)', 'ASSET', 'GBP', 'ACTIVE'),
+('00000000-0000-0000-0000-000000000011', 'SYS-ASSET-TREASURY-EUR', 'Central Treasury Liquidity Pool (EUR)', 'ASSET', 'EUR', 'ACTIVE'),
+('00000000-0000-0000-0000-000000000012', 'SYS-ASSET-TREASURY-INR', 'Central Treasury Liquidity Pool (INR)', 'ASSET', 'INR', 'ACTIVE'),
+('00000000-0000-0000-0000-000000000013', 'SYS-ASSET-TREASURY-USD', 'Central Treasury Liquidity Pool (USD)', 'ASSET', 'USD', 'ACTIVE')
+ON CONFLICT (account_number) DO NOTHING;
+
+-- ==============================================================================
+-- 4. Seed Development Test Recipient Accounts (20 Wallets: 5 per Currency)
+-- ==============================================================================
+
+-- A. INR Test Recipient Users & Profiles (India)
+INSERT INTO users (id, email, password_hash, first_name, last_name, status) VALUES
+('a0000001-0000-0000-0000-000000000001', 'test.inr1@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Rajesh', 'Sharma', 'ACTIVE'),
+('a0000001-0000-0000-0000-000000000002', 'test.inr2@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Priya', 'Patel', 'ACTIVE'),
+('a0000001-0000-0000-0000-000000000003', 'test.inr3@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Amit', 'Verma', 'ACTIVE'),
+('a0000001-0000-0000-0000-000000000004', 'test.inr4@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Sneha', 'Reddy', 'ACTIVE'),
+('a0000001-0000-0000-0000-000000000005', 'test.inr5@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Vikram', 'Malhotra', 'ACTIVE')
+ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO user_roles (user_id, role_id) VALUES
+('a0000001-0000-0000-0000-000000000001', 1),
+('a0000001-0000-0000-0000-000000000002', 1),
+('a0000001-0000-0000-0000-000000000003', 1),
+('a0000001-0000-0000-0000-000000000004', 1),
+('a0000001-0000-0000-0000-000000000005', 1)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO user_profiles (user_id, phone_number, address_line1, city, country, kyc_status, risk_score) VALUES
+('a0000001-0000-0000-0000-000000000001', '+91 98765 43210', '12 Connaught Place', 'New Delhi', 'IND', 'VERIFIED', 5),
+('a0000001-0000-0000-0000-000000000002', '+91 98765 43211', '45 Marine Drive', 'Mumbai', 'IND', 'VERIFIED', 5),
+('a0000001-0000-0000-0000-000000000003', '+91 98765 43212', '78 Indiranagar', 'Bengaluru', 'IND', 'VERIFIED', 5),
+('a0000001-0000-0000-0000-000000000004', '+91 98765 43213', '89 Jubilee Hills', 'Hyderabad', 'IND', 'VERIFIED', 5),
+('a0000001-0000-0000-0000-000000000005', '+91 98765 43214', '34 Anna Nagar', 'Chennai', 'IND', 'VERIFIED', 5)
+ON CONFLICT (user_id) DO NOTHING;
+
+-- B. USD Test Recipient Users & Profiles (United States)
+INSERT INTO users (id, email, password_hash, first_name, last_name, status) VALUES
+('a0000002-0000-0000-0000-000000000001', 'test.usd1@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Jonathan', 'Miller', 'ACTIVE'),
+('a0000002-0000-0000-0000-000000000002', 'test.usd2@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Sarah', 'Connor', 'ACTIVE'),
+('a0000002-0000-0000-0000-000000000003', 'test.usd3@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Michael', 'Chang', 'ACTIVE'),
+('a0000002-0000-0000-0000-000000000004', 'test.usd4@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Emily', 'Watson', 'ACTIVE'),
+('a0000002-0000-0000-0000-000000000005', 'test.usd5@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'David', 'Brooks', 'ACTIVE')
+ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO user_roles (user_id, role_id) VALUES
+('a0000002-0000-0000-0000-000000000001', 1),
+('a0000002-0000-0000-0000-000000000002', 1),
+('a0000002-0000-0000-0000-000000000003', 1),
+('a0000002-0000-0000-0000-000000000004', 1),
+('a0000002-0000-0000-0000-000000000005', 1)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO user_profiles (user_id, phone_number, address_line1, city, country, kyc_status, risk_score) VALUES
+('a0000002-0000-0000-0000-000000000001', '+1 212 555 0101', '100 Wall Street', 'New York', 'USA', 'VERIFIED', 5),
+('a0000002-0000-0000-0000-000000000002', '+1 415 555 0102', '500 Market St', 'San Francisco', 'USA', 'VERIFIED', 5),
+('a0000002-0000-0000-0000-000000000003', '+1 312 555 0103', '233 S Wacker Dr', 'Chicago', 'USA', 'VERIFIED', 5),
+('a0000002-0000-0000-0000-000000000004', '+1 512 555 0104', '301 Congress Ave', 'Austin', 'USA', 'VERIFIED', 5),
+('a0000002-0000-0000-0000-000000000005', '+1 206 555 0105', '1201 3rd Ave', 'Seattle', 'USA', 'VERIFIED', 5)
+ON CONFLICT (user_id) DO NOTHING;
+
+-- C. GBP Test Recipient Users & Profiles (United Kingdom)
+INSERT INTO users (id, email, password_hash, first_name, last_name, status) VALUES
+('a0000003-0000-0000-0000-000000000001', 'test.gbp1@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Oliver', 'Smith', 'ACTIVE'),
+('a0000003-0000-0000-0000-000000000002', 'test.gbp2@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Emma', 'Taylor', 'ACTIVE'),
+('a0000003-0000-0000-0000-000000000003', 'test.gbp3@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'James', 'Wilson', 'ACTIVE'),
+('a0000003-0000-0000-0000-000000000004', 'test.gbp4@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Charlotte', 'Brown', 'ACTIVE'),
+('a0000003-0000-0000-0000-000000000005', 'test.gbp5@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'George', 'Davies', 'ACTIVE')
+ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO user_roles (user_id, role_id) VALUES
+('a0000003-0000-0000-0000-000000000001', 1),
+('a0000003-0000-0000-0000-000000000002', 1),
+('a0000003-0000-0000-0000-000000000003', 1),
+('a0000003-0000-0000-0000-000000000004', 1),
+('a0000003-0000-0000-0000-000000000005', 1)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO user_profiles (user_id, phone_number, address_line1, city, country, kyc_status, risk_score) VALUES
+('a0000003-0000-0000-0000-000000000001', '+44 20 7946 0901', '10 Canary Wharf', 'London', 'GBR', 'VERIFIED', 5),
+('a0000003-0000-0000-0000-000000000002', '+44 161 496 0902', '24 Deansgate', 'Manchester', 'GBR', 'VERIFIED', 5),
+('a0000003-0000-0000-0000-000000000003', '+44 131 496 0903', '55 Princes St', 'Edinburgh', 'GBR', 'VERIFIED', 5),
+('a0000003-0000-0000-0000-000000000004', '+44 121 496 0904', '18 Colmore Row', 'Birmingham', 'GBR', 'VERIFIED', 5),
+('a0000003-0000-0000-0000-000000000005', '+44 117 496 0905', '42 Park Street', 'Bristol', 'GBR', 'VERIFIED', 5)
+ON CONFLICT (user_id) DO NOTHING;
+
+-- D. EUR Test Recipient Users & Profiles (Eurozone)
+INSERT INTO users (id, email, password_hash, first_name, last_name, status) VALUES
+('a0000004-0000-0000-0000-000000000001', 'test.eur1@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Lucas', 'Dubois', 'ACTIVE'),
+('a0000004-0000-0000-0000-000000000002', 'test.eur2@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Sophie', 'Müller', 'ACTIVE'),
+('a0000004-0000-0000-0000-000000000003', 'test.eur3@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Marco', 'Rossi', 'ACTIVE'),
+('a0000004-0000-0000-0000-000000000004', 'test.eur4@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Elena', 'Garcia', 'ACTIVE'),
+('a0000004-0000-0000-0000-000000000005', 'test.eur5@arbinik.com', '$2a$12$UvHUw1ocjkjNpxCOpy4dl.BnWRDoFn6gZYtM9qfx0diAvg86otMAC', 'Lars', 'van Dijk', 'ACTIVE')
+ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO user_roles (user_id, role_id) VALUES
+('a0000004-0000-0000-0000-000000000001', 1),
+('a0000004-0000-0000-0000-000000000002', 1),
+('a0000004-0000-0000-0000-000000000003', 1),
+('a0000004-0000-0000-0000-000000000004', 1),
+('a0000004-0000-0000-0000-000000000005', 1)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO user_profiles (user_id, phone_number, address_line1, city, country, kyc_status, risk_score) VALUES
+('a0000004-0000-0000-0000-000000000001', '+33 1 40 50 60 71', '15 Rue de Rivoli', 'Paris', 'FRA', 'VERIFIED', 5),
+('a0000004-0000-0000-0000-000000000002', '+49 69 1234567', '20 Taunusanlage', 'Frankfurt', 'DEU', 'VERIFIED', 5),
+('a0000004-0000-0000-0000-000000000003', '+39 02 87654321', '8 Corso Buenos Aires', 'Milan', 'ITA', 'VERIFIED', 5),
+('a0000004-0000-0000-0000-000000000004', '+34 91 1234567', '45 Gran Vía', 'Madrid', 'ESP', 'VERIFIED', 5),
+('a0000004-0000-0000-0000-000000000005', '+31 20 1234567', '10 Keizersgracht', 'Amsterdam', 'NLD', 'VERIFIED', 5)
+ON CONFLICT (user_id) DO NOTHING;
+
+-- E. Provision Ledger Accounts for the 20 Test Wallets
+INSERT INTO ledger_accounts (id, account_number, name, type, currency, status) VALUES
+-- INR
+('b0000001-0000-0000-0000-000000000001', 'LIAB-WAL-ARB-W-INR-TEST001', 'Wallet Liability: Rajesh Sharma', 'LIABILITY', 'INR', 'ACTIVE'),
+('b0000001-0000-0000-0000-000000000002', 'LIAB-WAL-ARB-W-INR-TEST002', 'Wallet Liability: Priya Patel', 'LIABILITY', 'INR', 'ACTIVE'),
+('b0000001-0000-0000-0000-000000000003', 'LIAB-WAL-ARB-W-INR-TEST003', 'Wallet Liability: Amit Verma', 'LIABILITY', 'INR', 'ACTIVE'),
+('b0000001-0000-0000-0000-000000000004', 'LIAB-WAL-ARB-W-INR-TEST004', 'Wallet Liability: Sneha Reddy', 'LIABILITY', 'INR', 'ACTIVE'),
+('b0000001-0000-0000-0000-000000000005', 'LIAB-WAL-ARB-W-INR-TEST005', 'Wallet Liability: Vikram Malhotra', 'LIABILITY', 'INR', 'ACTIVE'),
+-- USD
+('b0000002-0000-0000-0000-000000000001', 'LIAB-WAL-ARB-W-USD-TEST001', 'Wallet Liability: Jonathan Miller', 'LIABILITY', 'USD', 'ACTIVE'),
+('b0000002-0000-0000-0000-000000000002', 'LIAB-WAL-ARB-W-USD-TEST002', 'Wallet Liability: Sarah Connor', 'LIABILITY', 'USD', 'ACTIVE'),
+('b0000002-0000-0000-0000-000000000003', 'LIAB-WAL-ARB-W-USD-TEST003', 'Wallet Liability: Michael Chang', 'LIABILITY', 'USD', 'ACTIVE'),
+('b0000002-0000-0000-0000-000000000004', 'LIAB-WAL-ARB-W-USD-TEST004', 'Wallet Liability: Emily Watson', 'LIABILITY', 'USD', 'ACTIVE'),
+('b0000002-0000-0000-0000-000000000005', 'LIAB-WAL-ARB-W-USD-TEST005', 'Wallet Liability: David Brooks', 'LIABILITY', 'USD', 'ACTIVE'),
+-- GBP
+('b0000003-0000-0000-0000-000000000001', 'LIAB-WAL-ARB-W-GBP-TEST001', 'Wallet Liability: Oliver Smith', 'LIABILITY', 'GBP', 'ACTIVE'),
+('b0000003-0000-0000-0000-000000000002', 'LIAB-WAL-ARB-W-GBP-TEST002', 'Wallet Liability: Emma Taylor', 'LIABILITY', 'GBP', 'ACTIVE'),
+('b0000003-0000-0000-0000-000000000003', 'LIAB-WAL-ARB-W-GBP-TEST003', 'Wallet Liability: James Wilson', 'LIABILITY', 'GBP', 'ACTIVE'),
+('b0000003-0000-0000-0000-000000000004', 'LIAB-WAL-ARB-W-GBP-TEST004', 'Wallet Liability: Charlotte Brown', 'LIABILITY', 'GBP', 'ACTIVE'),
+('b0000003-0000-0000-0000-000000000005', 'LIAB-WAL-ARB-W-GBP-TEST005', 'Wallet Liability: George Davies', 'LIABILITY', 'GBP', 'ACTIVE'),
+-- EUR
+('b0000004-0000-0000-0000-000000000001', 'LIAB-WAL-ARB-W-EUR-TEST001', 'Wallet Liability: Lucas Dubois', 'LIABILITY', 'EUR', 'ACTIVE'),
+('b0000004-0000-0000-0000-000000000002', 'LIAB-WAL-ARB-W-EUR-TEST002', 'Wallet Liability: Sophie Müller', 'LIABILITY', 'EUR', 'ACTIVE'),
+('b0000004-0000-0000-0000-000000000003', 'LIAB-WAL-ARB-W-EUR-TEST003', 'Wallet Liability: Marco Rossi', 'LIABILITY', 'EUR', 'ACTIVE'),
+('b0000004-0000-0000-0000-000000000004', 'LIAB-WAL-ARB-W-EUR-TEST004', 'Wallet Liability: Elena Garcia', 'LIABILITY', 'EUR', 'ACTIVE'),
+('b0000004-0000-0000-0000-000000000005', 'LIAB-WAL-ARB-W-EUR-TEST005', 'Wallet Liability: Lars van Dijk', 'LIABILITY', 'EUR', 'ACTIVE')
+ON CONFLICT (account_number) DO NOTHING;
+
+-- F. Provision the 20 Test Wallets (Initial Balance: 500,000 minor units / 5,000.00 each)
+INSERT INTO wallets (id, user_id, wallet_number, currency, available_balance, reserved_balance, status, ledger_account_id) VALUES
+-- INR
+('c0000001-0000-0000-0000-000000000001', 'a0000001-0000-0000-0000-000000000001', 'ARB-W-INR-TEST001', 'INR', 500000, 0, 'ACTIVE', 'b0000001-0000-0000-0000-000000000001'),
+('c0000001-0000-0000-0000-000000000002', 'a0000001-0000-0000-0000-000000000002', 'ARB-W-INR-TEST002', 'INR', 500000, 0, 'ACTIVE', 'b0000001-0000-0000-0000-000000000002'),
+('c0000001-0000-0000-0000-000000000003', 'a0000001-0000-0000-0000-000000000003', 'ARB-W-INR-TEST003', 'INR', 500000, 0, 'ACTIVE', 'b0000001-0000-0000-0000-000000000003'),
+('c0000001-0000-0000-0000-000000000004', 'a0000001-0000-0000-0000-000000000004', 'ARB-W-INR-TEST004', 'INR', 500000, 0, 'ACTIVE', 'b0000001-0000-0000-0000-000000000004'),
+('c0000001-0000-0000-0000-000000000005', 'a0000001-0000-0000-0000-000000000005', 'ARB-W-INR-TEST005', 'INR', 500000, 0, 'ACTIVE', 'b0000001-0000-0000-0000-000000000005'),
+-- USD
+('c0000002-0000-0000-0000-000000000001', 'a0000002-0000-0000-0000-000000000001', 'ARB-W-USD-TEST001', 'USD', 500000, 0, 'ACTIVE', 'b0000002-0000-0000-0000-000000000001'),
+('c0000002-0000-0000-0000-000000000002', 'a0000002-0000-0000-0000-000000000002', 'ARB-W-USD-TEST002', 'USD', 500000, 0, 'ACTIVE', 'b0000002-0000-0000-0000-000000000002'),
+('c0000002-0000-0000-0000-000000000003', 'a0000002-0000-0000-0000-000000000003', 'ARB-W-USD-TEST003', 'USD', 500000, 0, 'ACTIVE', 'b0000002-0000-0000-0000-000000000003'),
+('c0000002-0000-0000-0000-000000000004', 'a0000002-0000-0000-0000-000000000004', 'ARB-W-USD-TEST004', 'USD', 500000, 0, 'ACTIVE', 'b0000002-0000-0000-0000-000000000004'),
+('c0000002-0000-0000-0000-000000000005', 'a0000002-0000-0000-0000-000000000005', 'ARB-W-USD-TEST005', 'USD', 500000, 0, 'ACTIVE', 'b0000002-0000-0000-0000-000000000005'),
+-- GBP
+('c0000003-0000-0000-0000-000000000001', 'a0000003-0000-0000-0000-000000000001', 'ARB-W-GBP-TEST001', 'GBP', 500000, 0, 'ACTIVE', 'b0000003-0000-0000-0000-000000000001'),
+('c0000003-0000-0000-0000-000000000002', 'a0000003-0000-0000-0000-000000000002', 'ARB-W-GBP-TEST002', 'GBP', 500000, 0, 'ACTIVE', 'b0000003-0000-0000-0000-000000000002'),
+('c0000003-0000-0000-0000-000000000003', 'a0000003-0000-0000-0000-000000000003', 'ARB-W-GBP-TEST003', 'GBP', 500000, 0, 'ACTIVE', 'b0000003-0000-0000-0000-000000000003'),
+('c0000003-0000-0000-0000-000000000004', 'a0000003-0000-0000-0000-000000000004', 'ARB-W-GBP-TEST004', 'GBP', 500000, 0, 'ACTIVE', 'b0000003-0000-0000-0000-000000000004'),
+('c0000003-0000-0000-0000-000000000005', 'a0000003-0000-0000-0000-000000000005', 'ARB-W-GBP-TEST005', 'GBP', 500000, 0, 'ACTIVE', 'b0000003-0000-0000-0000-000000000005'),
+-- EUR
+('c0000004-0000-0000-0000-000000000001', 'a0000004-0000-0000-0000-000000000001', 'ARB-W-EUR-TEST001', 'EUR', 500000, 0, 'ACTIVE', 'b0000004-0000-0000-0000-000000000001'),
+('c0000004-0000-0000-0000-000000000002', 'a0000004-0000-0000-0000-000000000002', 'ARB-W-EUR-TEST002', 'EUR', 500000, 0, 'ACTIVE', 'b0000004-0000-0000-0000-000000000002'),
+('c0000004-0000-0000-0000-000000000003', 'a0000004-0000-0000-0000-000000000003', 'ARB-W-EUR-TEST003', 'EUR', 500000, 0, 'ACTIVE', 'b0000004-0000-0000-0000-000000000003'),
+('c0000004-0000-0000-0000-000000000004', 'a0000004-0000-0000-0000-000000000004', 'ARB-W-EUR-TEST004', 'EUR', 500000, 0, 'ACTIVE', 'b0000004-0000-0000-0000-000000000004'),
+('c0000004-0000-0000-0000-000000000005', 'a0000004-0000-0000-0000-000000000005', 'ARB-W-EUR-TEST005', 'EUR', 500000, 0, 'ACTIVE', 'b0000004-0000-0000-0000-000000000005')
+ON CONFLICT (wallet_number) DO NOTHING;
+
+-- G. Seed Sample Beneficiaries for Primary User (nikhil.kumar@arbinik.com)
+INSERT INTO beneficiaries (id, user_id, nickname, wallet_number, recipient_name, currency, country, is_favorite) VALUES
+('d0000001-0000-0000-0000-000000000001', '519c19dc-c192-45ad-b3c7-95adc8736a93', 'Rajesh Sharma (India)', 'ARB-W-INR-TEST001', 'Rajesh Sharma', 'INR', 'IND', TRUE),
+('d0000001-0000-0000-0000-000000000002', '519c19dc-c192-45ad-b3c7-95adc8736a93', 'Jonathan Miller (US)', 'ARB-W-USD-TEST001', 'Jonathan Miller', 'USD', 'USA', TRUE),
+('d0000001-0000-0000-0000-000000000003', '519c19dc-c192-45ad-b3c7-95adc8736a93', 'Oliver Smith (UK)', 'ARB-W-GBP-TEST001', 'Oliver Smith', 'GBP', 'GBR', FALSE),
+('d0000001-0000-0000-0000-000000000004', '519c19dc-c192-45ad-b3c7-95adc8736a93', 'Lucas Dubois (France)', 'ARB-W-EUR-TEST001', 'Lucas Dubois', 'EUR', 'FRA', FALSE)
+ON CONFLICT (user_id, wallet_number) DO NOTHING;

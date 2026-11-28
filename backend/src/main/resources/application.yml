@@ -1,0 +1,88 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: arbinik-money-backend
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/arbinik_money}
+    username: ${DB_USERNAME:arbinik_admin}
+    password: ${DB_PASSWORD:ArbinikSecure2026!}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 20000
+      pool-name: ArbinikHikariCP
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          batch_size: 25
+          order_inserts: true
+          order_updates: true
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+jwt:
+  secret: ${JWT_SECRET:4c6564676572536563757265417262696e696b46696e616e6369616c323032364b657921}
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 hours
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      eventPublisher:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+      exchangeRateProvider:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+      notificationHook:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+
+arbinik:
+  outbox:
+    poll-interval-ms: 5000
+  reconciliation:
+    cron: "0 0 2 * * *"
+  ai:
+    api-key: ${AI_PROVIDER_API_KEY:}
+    model: ${AI_PROVIDER_MODEL:gemini-1.5-flash}
+    base-url: ${AI_PROVIDER_BASE_URL:https://generativelanguage.googleapis.com/v1beta/models}
+    timeout-ms: ${AI_PROVIDER_TIMEOUT_MS:15000}

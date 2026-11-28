@@ -1,0 +1,113 @@
+groups:
+  - name: arbinik_financial_reliability_alerts
+    interval: 15s
+    rules:
+      # 1. Backend Unavailable
+      - alert: BackendUnavailable
+        expr: up{job="arbinik-backend"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          category: infrastructure
+        annotations:
+          summary: "ARBINIK Spring Boot Financial Core is unreachable"
+          description: "Actuator health endpoint failed to respond for 30 seconds on job 'arbinik-backend'."
+
+      # 2. PostgreSQL Unavailable / Connectivity Lost
+      - alert: PostgresUnavailable
+        expr: hikaricp_connections{pool="ArbinikProdHikariCP"} == 0
+        for: 45s
+        labels:
+          severity: critical
+          category: database
+        annotations:
+          summary: "PostgreSQL Database Connectivity Lost"
+          description: "Active HikariCP pool has zero open or idle connections to PostgreSQL."
+
+      # 3. High API Error Rate (> 5% of requests returning 5xx)
+      - alert: HighApiErrorRate
+        expr: (sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count[5m]))) > 0.05
+        for: 2m
+        labels:
+          severity: high
+          category: api
+        annotations:
+          summary: "Elevated HTTP 5xx Server Error Rate"
+          description: "Over 5% of API requests resulted in HTTP 500/502/503 errors over the last 5 minutes."
+
+      # 4. Excessive API Latency (> 2.0s max latency)
+      - alert: ExcessiveApiLatency
+        expr: max(http_server_requests_seconds_max) > 2.0
+        for: 2m
+        labels:
+          severity: warning
+          category: performance
+        annotations:
+          summary: "API Latency Threshold Exceeded"
+          description: "Maximum API response time exceeded 2.0 seconds in the evaluation window."
+
+      # 5. Ledger Posting Failures (Unbalanced journal or constraint violation)
+      - alert: LedgerPostingFailures
+        expr: increase(arbinik_ledger_posting_failures_total[5m]) > 0
+        for: 30s
+        labels:
+          severity: critical
+          category: financial_ledger
+        annotations:
+          summary: "Double-Entry Ledger Posting Failure Detected"
+          description: "A financial transfer failed during journal creation or violated debit=credit balance."
+
+      # 6. Reconciliation Mismatches (Wallet vs Ledger discrepancy)
+      - alert: ReconciliationMismatches
+        expr: arbinik_reconciliation_mismatches > 0
+        for: 1m
+        labels:
+          severity: critical
+          category: reconciliation
+        annotations:
+          summary: "Financial Reconciliation Discrepancy Found"
+          description: "One or more wallet available balances do not equal authoritative double-entry sub-ledger credit balances."
+
+      # 7. Excessive Transaction Failures
+      - alert: ExcessiveTransactionFailures
+        expr: increase(arbinik_transactions_failed_total[5m]) > 2
+        for: 2m
+        labels:
+          severity: high
+          category: transaction
+        annotations:
+          summary: "Multiple Financial Transactions Failed"
+          description: "More than 2 transfer transactions entered FAILED status within a 5-minute window."
+
+      # 8. Outbox Event Backlog (> 50 pending events)
+      - alert: OutboxBacklog
+        expr: arbinik_outbox_pending_events > 50
+        for: 3m
+        labels:
+          severity: high
+          category: event_processing
+        annotations:
+          summary: "Transactional Outbox Event Backlog"
+          description: "Over 50 uncommitted or retryable events remain pending in the transactional outbox table."
+
+      # 9. Transaction Recovery Failures
+      - alert: RecoveryFailures
+        expr: arbinik_recovery_jobs_failed > 0
+        for: 1m
+        labels:
+          severity: high
+          category: recovery
+        annotations:
+          summary: "Automated Transaction Recovery Failure"
+          description: "Supervisor engine failed to automatically reconcile an interrupted transaction; manual admin intervention required."
+
+      # 10. Database Connection Pool Exhaustion (> 85% pool utilization)
+      - alert: DatabasePoolExhaustion
+        expr: (hikaricp_connections_active{pool="ArbinikProdHikariCP"} / hikaricp_connections_max{pool="ArbinikProdHikariCP"}) > 0.85
+        for: 1m
+        labels:
+          severity: warning
+          category: database
+        annotations:
+          summary: "HikariCP Database Connection Pool Near Exhaustion"
+          description: "Active database connections exceed 85% of maximum pool capacity (20 connections)."

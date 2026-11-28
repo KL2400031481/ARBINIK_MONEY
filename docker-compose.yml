@@ -1,0 +1,122 @@
+networks:
+  arbinik-network:
+    driver: bridge
+
+services:
+  # -------------------------------------------------
+  # 1. Primary PostgreSQL Relational Storage
+  # -------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: arbinik-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-arbinik_money}
+      POSTGRES_USER: ${POSTGRES_USER:-arbinik_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ArbinikSecure2026!}
+    ports:
+      - "${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - arbinik-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-arbinik_admin} -d ${POSTGRES_DB:-arbinik_money}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # -------------------------------------------------
+  # 2. Spring Boot Financial Core & Ledger Engine
+  # -------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: arbinik-backend
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-arbinik_money}
+      DB_USERNAME: ${POSTGRES_USER:-arbinik_admin}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-ArbinikSecure2026!}
+      JWT_SECRET: ${JWT_SECRET:-4c6564676572536563757265417262696e696b46696e616e6369616c323032364b657921}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+    ports:
+      - "8080:8080"
+    networks:
+      - arbinik-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 35s
+
+  # -------------------------------------------------
+  # 3. React TypeScript Material-UI Client Portal
+  # -------------------------------------------------
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: arbinik-frontend
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+    networks:
+      - arbinik-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # -------------------------------------------------
+  # 4. Prometheus Telemetry & Metrics Scraper
+  # -------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: arbinik-prometheus
+    restart: always
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./infra/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - arbinik-network
+
+  # -------------------------------------------------
+  # 5. Grafana Operations & SLA Dashboard
+  # -------------------------------------------------
+  grafana:
+    image: grafana/grafana:10.4.1
+    container_name: arbinik-grafana
+    restart: always
+    depends_on:
+      - prometheus
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-ArbinikOps2026!}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards
+    networks:
+      - arbinik-network
+
+volumes:
+  postgres_data:
+  grafana_data:

@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/arbinik_money}
+    username: ${DB_USERNAME:arbinik_admin}
+    password: ${DB_PASSWORD:ArbinikSecure2026!}
+  jpa:
+    show-sql: false
+logging:
+  level:
+    com.arbinik.money: DEBUG
+    org.flywaydb: INFO
+    org.springframework.security: INFO
